@@ -62,6 +62,7 @@
             <padding><Insets top="12"/></padding>
             <Label fx:id="mensaje" text="Usa la base de práctica de tu computador." style="-fx-text-fill: #52635f;" wrapText="true"/>
             <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="cambiar" text="Cambiar estado" onAction="#cambiarEstado" disable="true"/>
             <Button fx:id="recargar" text="Actualizar" onAction="#actualizar" disable="true"/>
         </HBox>
     </bottom>

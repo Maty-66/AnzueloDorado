@@ -7,13 +7,14 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 public final class ContratacionDAOImpl implements ContratacionDAO {
     private final Connection conexion;
 
     // Las tres tablas de detalle se unen con su contratación y su cliente.
     private static final String CONSULTA = """
-            SELECT c.id, c.codigo_cliente, c.fecha_creacion, c.estado, c.observaciones,
+            SELECT c.id, c.codigo_cliente, c.fecha_creacion, c.fecha_confirmacion, c.estado, c.observaciones,
                    c.descuento_aplicado, cli.nombre, cli.fecha_registro,
                    s.codigo_plan, s.meses, b.codigo_bote, b.horas, a.codigo_anzuelo, a.cantidad
             FROM contratacion c
@@ -78,16 +79,33 @@ public final class ContratacionDAOImpl implements ContratacionDAO {
         }
     }
 
-    @Override
-    public List<Contratacion> listar() {
+    private List<Contratacion> leerLista(String sql) throws SQLException {
         List<Contratacion> lista = new ArrayList<>();
-        try (PreparedStatement ps = conexion.prepareStatement(CONSULTA + " ORDER BY c.fecha_creacion DESC, c.id");
+        try (PreparedStatement ps = conexion.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) lista.add(leer(rs));
-            return lista;
+        }
+        return lista;
+    }
+
+    @Override
+    public List<Contratacion> listar() {
+        try {
+            return leerLista(CONSULTA + " ORDER BY c.fecha_creacion DESC, c.id");
         } catch (SQLException e) {
             throw new PersistenciaException("Error al listar las contrataciones.", e);
         }
+    }
+
+    // Para este club pequeño se leen y bloquean las contrataciones en una sola operación.
+    // El repositorio valida y guarda antes de que se libere el bloqueo.
+    @Override
+    public void conContratacionesBloqueadas(Consumer<List<Contratacion>> accion) {
+        enTransaccion(() -> {
+            List<Contratacion> filas = leerLista(CONSULTA + " ORDER BY c.id FOR UPDATE");
+            accion.accept(filas);
+            return true;
+        });
     }
 
     @Override
@@ -113,7 +131,8 @@ public final class ContratacionDAOImpl implements ContratacionDAO {
 
         if (rs.getString("codigo_plan") != null) {
             return new Suscripcion(id, cliente, fecha, estado, notas,
-                    TipoPlan.valueOf(rs.getString("codigo_plan")), rs.getInt("meses"));
+                    TipoPlan.valueOf(rs.getString("codigo_plan")), rs.getInt("meses"),
+                    rs.getObject("fecha_confirmacion", LocalDate.class));
         }
         if (rs.getString("codigo_bote") != null) {
             return new ArriendoBote(id, cliente, fecha, estado, notas,

@@ -10,6 +10,7 @@ public final class Suscripcion extends Contratacion {
 
     private TipoPlan tipoPlan;
     private int meses;
+    private LocalDate fechaConfirmacion;
 
     // Crea una solicitud pendiente. El club debe comprobar los cupos antes de activar el plan.
     public Suscripcion(String id, Cliente cliente, TipoPlan tipoPlan, int meses, String observaciones) {
@@ -21,7 +22,14 @@ public final class Suscripcion extends Contratacion {
     // Al recuperar una suscripción guardada, se conservan su fecha y su estado.
     public Suscripcion(String id, Cliente cliente, LocalDate fechaCreacion,
                        EstadoContratacion estado, String observaciones, TipoPlan tipoPlan, int meses) {
+        this(id, cliente, fechaCreacion, estado, observaciones, tipoPlan, meses, null);
+    }
+
+    public Suscripcion(String id, Cliente cliente, LocalDate fechaCreacion,
+                       EstadoContratacion estado, String observaciones, TipoPlan tipoPlan, int meses,
+                       LocalDate fechaConfirmacion) {
         super(id, cliente, fechaCreacion, estado, observaciones);
+        this.fechaConfirmacion = fechaConfirmacion;
         setTipoPlan(tipoPlan);
         setMeses(meses);
     }
@@ -49,9 +57,27 @@ public final class Suscripcion extends Contratacion {
         return enUsoActual >= 0 && enUsoActual < tipoPlan.getCapacidadMaxima();
     }
 
-    // Usa la fecha de creación original, incluso al cargar la suscripción otro día.
+    @Override
+    public void actualizarEstado(EstadoContratacion destino) {
+        super.actualizarEstado(destino);
+        if (destino == EstadoContratacion.CONFIRMADO) {
+            fechaConfirmacion = LocalDate.now();
+        }
+    }
+
+    // Antes de la confirmación, la fecha de término es solo una estimación.
+    private LocalDate inicioPlan() {
+        return fechaConfirmacion == null ? getFechaCreacion() : fechaConfirmacion;
+    }
+
     public LocalDate getFechaTermino() {
-        return getFechaCreacion().plusMonths(meses);
+        return inicioPlan().plusMonths(meses);
+    }
+
+    public boolean vigenteEn(LocalDate dia) {
+        boolean activa = getEstado() == EstadoContratacion.CONFIRMADO
+                || getEstado() == EstadoContratacion.EN_EJECUCION;
+        return activa && !dia.isBefore(inicioPlan()) && !dia.isAfter(getFechaTermino());
     }
 
     public TipoPlan getTipoPlan() {

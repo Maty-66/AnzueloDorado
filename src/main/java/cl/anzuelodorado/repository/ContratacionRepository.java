@@ -1,6 +1,7 @@
 package cl.anzuelodorado.repository;
 
 import cl.anzuelodorado.dao.ContratacionDAO;
+import cl.anzuelodorado.service.ClubService;
 import cl.anzuelodorado.model.Contratacion;
 import cl.anzuelodorado.model.EstadoContratacion;
 
@@ -40,26 +41,34 @@ public final class ContratacionRepository {
         }
     }
 
-    // El servicio del club debe validar cupos, descuentos e inventario antes del cambio.
+    public List<EstadoContratacion> estadosPermitidos(EstadoContratacion estado) {
+        return ClubService.estadosPermitidos(estado);
+    }
+
+    // La fila de JavaFX conserva su estado hasta que MySQL complete el cambio.
+    public void cambiarEstado(Contratacion seleccion, EstadoContratacion destino) {
+        if (seleccion == null) throw new IllegalArgumentException("Selecciona una contratación.");
+        cambiarEstado(seleccion.getId(), seleccion.getEstado(), destino);
+    }
+
+    // Se conserva el método anterior para los usos que ya modificaban una copia.
     public void guardarEstado(Contratacion contrato, EstadoContratacion anterior) {
         Objects.requireNonNull(contrato, "Falta la contratación");
-        Objects.requireNonNull(anterior, "Falta el estado anterior");
-        EstadoContratacion nuevo = contrato.getEstado();
-        boolean permitido = switch (anterior) {
-            case PENDIENTE -> nuevo == EstadoContratacion.CONFIRMADO
-                    || nuevo == EstadoContratacion.CANCELADO;
-            case CONFIRMADO -> nuevo == EstadoContratacion.EN_EJECUCION
-                    || nuevo == EstadoContratacion.CANCELADO;
-            case EN_EJECUCION -> nuevo == EstadoContratacion.FINALIZADO
-                    || nuevo == EstadoContratacion.CANCELADO;
-            case FINALIZADO, CANCELADO -> false;
-        };
-        if (!permitido) {
-            throw new IllegalArgumentException("Cambio de estado inválido.");
-        }
-        if (!dao.actualizarEstado(contrato.getId(), anterior, nuevo)) {
-            throw new IllegalStateException("La contratación cambió o ya no existe. Recarga la lista.");
-        }
+        cambiarEstado(contrato.getId(), anterior, contrato.getEstado());
+    }
+
+    private void cambiarEstado(String id, EstadoContratacion anterior, EstadoContratacion destino) {
+        String clave = normalizar(id);
+        String aviso = "La contratación cambió o ya no existe. Actualiza la lista.";
+        dao.conContratacionesBloqueadas(filas -> {
+            Contratacion actual = filas.stream()
+                    .filter(c -> c.getId().equals(clave))
+                    .findFirst().orElseThrow(() -> new IllegalStateException(aviso));
+            if (actual.getEstado() != anterior) throw new IllegalStateException(aviso);
+
+            ClubService.validarCambio(actual, destino, filas);
+            if (!dao.actualizarEstado(clave, anterior, destino)) throw new IllegalStateException(aviso);
+        });
     }
 
     public void eliminar(String id) {

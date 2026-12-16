@@ -10,6 +10,8 @@ import cl.anzuelodorado.model.TipoBote;
 import cl.anzuelodorado.model.TipoPlan;
 import cl.anzuelodorado.model.VentaAnzuelo;
 
+import java.time.LocalDate;
+import java.util.Collection;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,8 +20,7 @@ import java.util.Map;
 
 import static cl.anzuelodorado.model.EstadoContratacion.*;
 
-// Práctica en memoria. Una instancia representa una sesión del club.
-// Los cambios de estado se realizan aquí para actualizar también al cliente.
+// La sesión en memoria y el repositorio de MySQL comparten las reglas de confirmación.
 public final class ClubService {
 
     // Cada mapa permite buscar por código y conserva el orden de registro.
@@ -140,19 +141,9 @@ public final class ClubService {
         if (solicitud == null) {
             throw new IllegalArgumentException("No existe la contratación " + id);
         }
-        if (nuevoEstado == null) {
-            throw new IllegalArgumentException("Selecciona un estado");
-        }
-
         EstadoContratacion anterior = solicitud.getEstado();
-        if (!puedeCambiar(anterior, nuevoEstado)) {
-            throw new IllegalStateException("No se puede pasar de " + anterior + " a " + nuevoEstado);
-        }
-
-        // Si falta cupo, la solicitud queda pendiente y el cliente conserva sus datos.
-        if (nuevoEstado == CONFIRMADO) {
-            validarYRegistrar(solicitud);
-        }
+        validarCambio(solicitud, nuevoEstado, contrataciones.values());
+        if (nuevoEstado == CONFIRMADO) registrarEnMemoria(solicitud);
         solicitud.actualizarEstado(nuevoEstado);
 
         // Al cancelar una solicitud pendiente todavía no hay recursos que liberar.
@@ -161,7 +152,7 @@ public final class ClubService {
         }
     }
 
-    private boolean puedeCambiar(EstadoContratacion actual, EstadoContratacion destino) {
+    private static boolean puedeCambiar(EstadoContratacion actual, EstadoContratacion destino) {
         if (destino == CANCELADO) {
             return actual != FINALIZADO && actual != CANCELADO;
         }
@@ -173,35 +164,63 @@ public final class ClubService {
         };
     }
 
-    // Esta comprobación se hace al confirmar porque los cupos pueden haber cambiado.
-    private void validarYRegistrar(Contratacion solicitud) {
+    public static List<EstadoContratacion> estadosPermitidos(EstadoContratacion actual) {
+        List<EstadoContratacion> opciones = new ArrayList<>();
+        for (EstadoContratacion destino : EstadoContratacion.values()) {
+            if (puedeCambiar(actual, destino)) opciones.add(destino);
+        }
+        return opciones;
+    }
+
+    // El DAO puede devolver objetos Cliente distintos para el mismo código.
+    public static void validarCambio(Contratacion solicitud, EstadoContratacion destino,
+                                     Collection<Contratacion> registradas) {
+        if (destino == null || !puedeCambiar(solicitud.getEstado(), destino)) {
+            throw new IllegalStateException("No se puede pasar de " + solicitud.getEstado() + " a " + destino);
+        }
+        if (destino != CONFIRMADO) return;
+
+        String codigo = solicitud.getCliente().getCodigo();
+        LocalDate hoy = LocalDate.now();
+        int usados = 0;
+        int arriendos = 0;
+        for (Contratacion c : registradas) {
+            if (c.getEstado() == PENDIENTE || c.getEstado() == CANCELADO) continue;
+            boolean mismoCliente = codigo.equals(c.getCliente().getCodigo());
+
+            if (solicitud instanceof Suscripcion plan && c instanceof Suscripcion s && s.vigenteEn(hoy)) {
+                if (mismoCliente) throw new IllegalStateException("El cliente ya tiene una suscripción vigente.");
+                if (plan.getTipoPlan() == s.getTipoPlan()) usados++;
+            } else if (solicitud instanceof ArriendoBote bote && c instanceof ArriendoBote b && c.estaActiva()) {
+                if (mismoCliente) arriendos++;
+                if (bote.getTipoBote() == b.getTipoBote()) usados++;
+            } else if (solicitud instanceof VentaAnzuelo venta && c instanceof VentaAnzuelo v
+                    && venta.getTipoAnzuelo() == v.getTipoAnzuelo()) {
+                // Una venta finalizada sigue descontando existencias.
+                usados += v.getCantidad();
+            }
+        }
+        if (arriendos >= Cliente.MAX_ARRIENDOS_ACTIVOS) {
+            throw new IllegalStateException("El cliente ya tiene dos arriendos activos.");
+        }
+        if (!solicitud.verificarDisponibilidad(usados)) {
+            throw new IllegalStateException("Sin cupo o stock suficiente para " + solicitud.getDetalle() + ".");
+        }
+    }
+
+    // En MySQL los recursos se calculan a partir de los estados guardados.
+    private void registrarEnMemoria(Contratacion solicitud) {
         Cliente cliente = solicitud.getCliente();
-        if (solicitud instanceof Suscripcion suscripcion) {
+        if (solicitud instanceof Suscripcion s) {
             if (cliente.tieneSuscripcionActiva()) {
-                throw new IllegalStateException("El cliente ya tiene una suscripción vigente");
+                throw new IllegalStateException("El cliente ya tiene una suscripción vigente.");
             }
-            TipoPlan plan = suscripcion.getTipoPlan();
-            if (!suscripcion.verificarDisponibilidad(contarSuscripcionesActivas(plan))) {
-                throw new IllegalStateException("No quedan cupos para el plan " + plan);
-            }
-            cliente.registrarSuscripcion(plan, suscripcion.getMeses());
-            planPorCliente.put(cliente.getCodigo(), suscripcion);
-        } else if (solicitud instanceof ArriendoBote arriendo) {
-            if (!cliente.puedeArrendar()) {
-                throw new IllegalStateException("El cliente ya tiene dos arriendos activos");
-            }
-            TipoBote tipo = arriendo.getTipoBote();
-            if (!arriendo.verificarDisponibilidad(contarBotesEnUso(tipo))) {
-                throw new IllegalStateException("No quedan botes disponibles de este tipo");
-            }
+            cliente.registrarSuscripcion(s.getTipoPlan(), s.getMeses());
+            planPorCliente.put(cliente.getCodigo(), s);
+        } else if (solicitud instanceof ArriendoBote) {
             cliente.incrementarArriendosActivos();
-        } else if (solicitud instanceof VentaAnzuelo venta) {
-            TipoAnzuelo tipo = venta.getTipoAnzuelo();
-            if (!venta.verificarDisponibilidad(contarAnzuelosVendidos(tipo))) {
-                throw new IllegalStateException("Solo quedan " + obtenerStockDisponibleAnzuelos(tipo)
-                        + " anzuelos de este tipo");
-            }
-            cliente.registrarCompra(venta.getId());
+        } else if (solicitud instanceof VentaAnzuelo) {
+            cliente.registrarCompra(solicitud.getId());
         }
     }
 

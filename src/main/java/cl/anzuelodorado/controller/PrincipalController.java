@@ -18,6 +18,7 @@ import java.util.function.Function;
 import java.util.stream.Stream;
 
 public class PrincipalController {
+    @FXML private Button cambiar;
     @FXML private TabPane pestanas;
     @FXML private TextField buscar;
     @FXML private Button nuevo, editar, eliminar, conectar, recargar;
@@ -120,6 +121,9 @@ public class PrincipalController {
 
     private void botones() {
         Contratacion c = contratos.getSelectionModel().getSelectedItem();
+        cambiar.setVisible(!enClientes());
+        cambiar.setManaged(!enClientes());
+        cambiar.setDisable(servicios == null || c == null || !c.estaActiva());
         boolean sinFila = enClientes() ? clientes.getSelectionModel().isEmpty() : c == null;
         nuevo.setText(enClientes() ? "Nuevo cliente" : "Nueva solicitud");
         nuevo.setDisable(socios == null || (!enClientes() && listaClientes.isEmpty()));
@@ -218,16 +222,31 @@ public class PrincipalController {
     private Cliente paraCotizar(Cliente elegido) {
         Cliente copia = new Cliente(elegido.getCodigo(), elegido.getNombre(), elegido.getFechaRegistro());
         LocalDate hoy = LocalDate.now();
-        for (Contratacion c : listaContratos) {
+        for (Contratacion c : servicios.listar()) {
             if (c instanceof Suscripcion s && s.getCliente().getCodigo().equals(elegido.getCodigo())
-                    && (s.getEstado() == EstadoContratacion.CONFIRMADO
-                    || s.getEstado() == EstadoContratacion.EN_EJECUCION)
-                    && !hoy.isBefore(s.getFechaCreacion()) && !hoy.isAfter(s.getFechaTermino())) {
+                    && s.vigenteEn(hoy)) {
                 copia.registrarSuscripcion(s.getTipoPlan(), s.getMeses());
                 break;
             }
         }
         return copia;
+    }
+
+    @FXML private void cambiarEstado() {
+        Contratacion c = contratos.getSelectionModel().getSelectedItem();
+        if (enClientes() || servicios == null || c == null || !c.estaActiva()) return;
+
+        ComboBox<EstadoContratacion> opciones = new ComboBox<>();
+        opciones.getItems().setAll(servicios.estadosPermitidos(c.getEstado()));
+        opciones.getSelectionModel().selectFirst();
+        if (!aceptar("Cambiar estado · " + c.getId(), formulario("Nuevo estado", opciones))) return;
+
+        try {
+            servicios.cambiarEstado(c, opciones.getValue());
+            actualizar();
+        } catch (RuntimeException e) {
+            avisar(e.getMessage());
+        }
     }
 
     @FXML private void editarSeleccion() {
