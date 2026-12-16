@@ -22,6 +22,15 @@ public class Cliente {
 
     // CONSTRUCTOR
     public Cliente(String codigo, String nombre) {
+        this(codigo, nombre, LocalDate.now());
+    }
+
+    // Permite recuperar clientes registrados anteriormente.
+    public Cliente(String codigo, String nombre, LocalDate fechaRegistro) {
+
+        if (fechaRegistro == null) {
+            throw new IllegalArgumentException("Falta la fecha de registro");
+        }
 
         // Comprueba que exista un código
         if (codigo == null) {
@@ -36,7 +45,7 @@ public class Cliente {
         this.codigo = codigo; // Guarda el código
         this.nombre = validarNombre(nombre); // Usa la misma validación que el setter
 
-        this.fechaRegistro = LocalDate.now(); // Fecha de hoy
+        this.fechaRegistro = fechaRegistro; // Fecha de hoy
         this.plan = TipoPlan.SIN_PLAN; // Empieza sin una suscripción
         this.vigenciaSuscripcion = null; // Todavía no hay fecha de vencimiento
         this.arriendosActivos = 0; // Empieza sin botes arrendados
