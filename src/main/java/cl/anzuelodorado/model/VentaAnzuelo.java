@@ -6,6 +6,7 @@ import java.time.LocalDate;
 public final class VentaAnzuelo extends Contratacion {
 
     public static final int MIN_CANTIDAD = 1;
+    public static final int MAX_CANTIDAD = 50; // Límite por compra, independiente del inventario.
 
     private TipoAnzuelo tipoAnzuelo;
     private int cantidad;
@@ -93,6 +94,9 @@ public final class VentaAnzuelo extends Contratacion {
     public void setCantidad(int cantidad) {
         if (cantidad < MIN_CANTIDAD) {
             throw new IllegalArgumentException("La venta debe incluir al menos un anzuelo");
+        }
+        if (cantidad > MAX_CANTIDAD) {
+            throw new IllegalArgumentException("Cada compra admite hasta " + MAX_CANTIDAD + " anzuelos");
         }
         if (cantidad > tipoAnzuelo.getInventarioMaximo()) {
             throw new IllegalArgumentException("La cantidad supera el inventario máximo de "
