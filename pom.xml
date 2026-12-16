@@ -1,43 +1,66 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Este archivo describe el proyecto y le indica a Maven cómo compilarlo. -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
 
-    <modelVersion>4.0.0</modelVersion>       <!-- Versión del formato del POM. -->
+    <modelVersion>4.0.0</modelVersion>
 
-    <groupId>cl.anzuelodorado</groupId>     <!-- Identifica al grupo que desarrolla el proyecto. -->
-    <artifactId>anzuelo-dorado</artifactId> <!-- Nombre que Maven usa para identificar la aplicación. -->
-    <version>1.0-SNAPSHOT</version>          <!-- SNAPSHOT indica que seguimos desarrollando esta versión. -->
+    <groupId>cl.anzuelodorado</groupId>
+    <artifactId>anzuelo-dorado</artifactId>
+    <version>1.0-SNAPSHOT</version>
 
     <properties>
-        <!-- El código compilado debe poder ejecutarse con Java 21. Puedes usar tu JDK 26. -->
         <maven.compiler.release>21</maven.compiler.release>
-
-        <!-- Maven leerá los archivos de código en UTF-8 para conservar tildes y eñes. -->
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <javafx.version>21.0.12</javafx.version>
     </properties>
 
-    <!-- Dependencias del proyecto -->
     <dependencies>
 
-        <!-- Permite conectar Java con MySQL mediante JDBC -->
+        <!-- Conexión con MySQL -->
         <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>
             <version>9.7.0</version>
         </dependency>
 
+        <!-- Controles de JavaFX -->
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-controls</artifactId>
+            <version>${javafx.version}</version>
+        </dependency>
+
+        <!-- Carga de vistas FXML -->
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-fxml</artifactId>
+            <version>${javafx.version}</version>
+        </dependency>
+
     </dependencies>
 
-    <!-- La fase compile busca los archivos .java en src/main/java. -->
     <build>
         <plugins>
+
             <plugin>
-                <groupId>org.apache.maven.plugins</groupId>           <!-- Grupo que publica el complemento. -->
-                <artifactId>maven-compiler-plugin</artifactId>         <!-- Se encarga de compilar el código Java. -->
-                <version>3.13.0</version>                               <!-- Versión del complemento que usará el equipo. -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
             </plugin>
+
+            <plugin>
+                <groupId>org.openjfx</groupId>
+                <artifactId>javafx-maven-plugin</artifactId>
+                <version>0.0.8</version>
+
+                <configuration>
+                    <mainClass>cl.anzuelodorado.Main</mainClass>
+                </configuration>
+
+            </plugin>
+
         </plugins>
     </build>
+
 </project>
