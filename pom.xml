@@ -18,6 +18,18 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
+    <!-- Dependencias del proyecto -->
+    <dependencies>
+
+        <!-- Permite conectar Java con MySQL mediante JDBC -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <version>9.7.0</version>
+        </dependency>
+
+    </dependencies>
+
     <!-- La fase compile busca los archivos .java en src/main/java. -->
     <build>
         <plugins>
