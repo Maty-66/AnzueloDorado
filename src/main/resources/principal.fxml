@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="cl.anzuelodorado.controller.PrincipalController"
+            prefWidth="900" prefHeight="520"
+            style="-fx-background-color: white; -fx-font-size: 13px; -fx-accent: #226557;">
+    <padding><Insets top="16" right="20" bottom="16" left="20"/></padding>
+    <top>
+        <VBox spacing="14">
+            <HBox spacing="12" alignment="CENTER_LEFT">
+                <Label text="Anzuelo Dorado" style="-fx-font-size: 21px; -fx-font-weight: bold; -fx-text-fill: #183e37;"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="estado" text="Sin conexión" style="-fx-text-fill: #52635f;"/>
+                <Button fx:id="conectar" text="Conectar a MySQL"/>
+            </HBox>
+            <HBox alignment="CENTER_LEFT" spacing="8">
+                <TextField fx:id="buscar" HBox.hgrow="ALWAYS" promptText="Buscar por código o nombre"/>
+                <Button fx:id="nuevo" text="Nuevo cliente" onAction="#agregar" disable="true"
+                        style="-fx-background-color: #226557; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 6 14;"/>
+                <Button fx:id="editar" text="Editar" onAction="#editarSeleccion"/>
+                <Button fx:id="eliminar" text="Eliminar" onAction="#eliminarSeleccion"/>
+            </HBox>
+            <Region prefHeight="0"/>
+        </VBox>
+    </top>
+
+    <center>
+        <TabPane fx:id="pestanas" tabClosingPolicy="UNAVAILABLE">
+            <tabs>
+                <Tab text="Clientes">
+                    <TableView fx:id="clientes" fixedCellSize="34">
+                        <placeholder><Label text="Conecta MySQL para ver los clientes."/></placeholder>
+                        <columns>
+                            <TableColumn fx:id="codigo" text="Código" prefWidth="165"/>
+                            <TableColumn fx:id="nombre" text="Nombre" prefWidth="465"/>
+                            <TableColumn fx:id="fecha" text="Fecha de registro" prefWidth="205"/>
+                        </columns>
+                    </TableView>
+                </Tab>
+                <Tab text="Contrataciones">
+                    <TableView fx:id="contratos" fixedCellSize="34">
+                        <placeholder><Label text="Conecta MySQL para ver las contrataciones."/></placeholder>
+                        <columns>
+                            <TableColumn fx:id="id" text="Código" prefWidth="125"/>
+                            <TableColumn fx:id="socio" text="Cliente" prefWidth="165"/>
+                            <TableColumn fx:id="detalle" text="Detalle" prefWidth="245"/>
+                            <TableColumn fx:id="total" text="Total" prefWidth="105"/>
+                            <TableColumn fx:id="situacion" text="Estado" prefWidth="125"/>
+                            <TableColumn fx:id="notas" text="Notas" prefWidth="95"/>
+                        </columns>
+                    </TableView>
+                </Tab>
+            </tabs>
+        </TabPane>
+    </center>
+
+    <bottom>
+        <HBox alignment="CENTER_LEFT" spacing="8">
+            <padding><Insets top="12"/></padding>
+            <Label fx:id="mensaje" text="Usa la base de práctica de tu computador." style="-fx-text-fill: #52635f;" wrapText="true"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="cambiar" text="Cambiar estado" onAction="#cambiarEstado" disable="true"/>
+            <Button fx:id="recargar" text="Actualizar" onAction="#actualizar" disable="true"/>
+        </HBox>
+    </bottom>
+</BorderPane>
